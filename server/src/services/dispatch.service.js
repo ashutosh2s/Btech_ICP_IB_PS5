@@ -1,5 +1,7 @@
+
 const SEARCH_RADII_KM = [2, 4, 6];
 const MAX_LOCATION_AGE_MS = 30 * 1000;
+const OFFER_TIMEOUT_MS = 15000;
 
 // Convert GeoJSON or { lat, lng } into a common format.
 function getCoordinates(location) {
@@ -10,9 +12,7 @@ function getCoordinates(location) {
   let lat;
   let lng;
 
-  if (location.type === "Point" && Array.isArray(location.coordinates)) {
-    [lng, lat] = location.coordinates;
-  } else if (Array.isArray(location.coordinates)) {
+  if (Array.isArray(location.coordinates)) {
     [lng, lat] = location.coordinates;
   } else {
     lat = Number(location.lat);
@@ -36,13 +36,12 @@ function getCoordinates(location) {
   return { lat, lng };
 }
 
-// Haversine formula: calculate distance between two GPS points.
+// Calculate distance between two GPS points using Haversine formula.
 function getDistanceKm(pointA, pointB) {
   const a = getCoordinates(pointA);
   const b = getCoordinates(pointB);
 
   const toRadians = (degree) => (degree * Math.PI) / 180;
-
   const earthRadiusKm = 6371;
 
   const latDifference = toRadians(b.lat - a.lat);
@@ -54,12 +53,11 @@ function getDistanceKm(pointA, pointB) {
       Math.cos(toRadians(b.lat)) *
       Math.sin(lngDifference / 2) ** 2;
 
-  const distance =
+  return (
     2 *
     earthRadiusKm *
-    Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
-
-  return distance;
+    Math.atan2(Math.sqrt(value), Math.sqrt(1 - value))
+  );
 }
 
 // Find online, available and recently active captains.
@@ -75,55 +73,39 @@ function findNearbyCaptains({
 
   return captains
     .filter((captain) => {
-      // Captain must be online.
-      if (captain.status !== "ONLINE") {
-        return false;
-      }
+      if (captain.status !== "ONLINE") return false;
 
-      // Captain must not already have a ride.
-      if (captain.currentRideId != null) {
-        return false;
-      }
+      if (captain.currentRideId != null) return false;
 
-      // Skip captains already offered this ride.
-      if (excluded.has(String(captain._id))) {
-        return false;
-      }
+      if (excluded.has(String(captain._id))) return false;
 
-      // Skip stale captain locations.
-      if (!captain.lastSeenAt) {
-        return false;
-      }
+      if (!captain.lastSeenAt) return false;
 
       const lastSeen = new Date(captain.lastSeenAt).getTime();
 
       if (
         !Number.isFinite(lastSeen) ||
-        now - lastSeen > MAX_LOCATION_AGE_MS
+        now - lastSeen > MAX_LOCATION_AGE_MS ||
+        now < lastSeen
       ) {
         return false;
       }
 
-      if (!captain.location) {
-        return false;
-      }
+      if (!captain.location) return false;
 
       return true;
     })
-    .map((captain) => {
-      const distanceKm = getDistanceKm(
+    .map((captain) => ({
+      ...captain,
+      distanceKm: getDistanceKm(
         pickupCoordinates,
         captain.location
-      );
-
-      return {
-        ...captain,
-        distanceKm
-      };
-    })
+      )
+    }))
     .filter((captain) => captain.distanceKm <= radiusKm)
     .sort((a, b) => a.distanceKm - b.distanceKm);
 }
+
 // Search captains by gradually increasing radius.
 function findCaptainsWithExpandingRadius({
   captains,
@@ -132,7 +114,6 @@ function findCaptainsWithExpandingRadius({
   now = Date.now()
 }) {
   for (const radiusKm of SEARCH_RADII_KM) {
-
     const nearbyCaptains = findNearbyCaptains({
       captains,
       pickup,
@@ -141,7 +122,6 @@ function findCaptainsWithExpandingRadius({
       now
     });
 
-    // Stop when captains are found.
     if (nearbyCaptains.length > 0) {
       return {
         radiusKm,
@@ -156,18 +136,49 @@ function findCaptainsWithExpandingRadius({
   };
 }
 
-// Send a ride offer to one captain at a time.
+// Wait for a captain's response, with a timeout.
+function waitForCaptainResponse(
+  captain,
+  waitForResponse,
+  timeoutMs = OFFER_TIMEOUT_MS
+) {
+  return new Promise((resolve) => {
+    let settled = false;
+
+    const finish = (response) => {
+      if (settled) return;
+
+      settled = true;
+      clearTimeout(timer);
+      resolve(response);
+    };
+
+    const timer = setTimeout(() => {
+      finish("TIMEOUT");
+    }, timeoutMs);
+
+    Promise.resolve()
+      .then(() => waitForResponse(captain))
+      .then((response) => finish(response))
+      .catch(() => finish("DECLINED"));
+  });
+}
+
+// Offer the ride to one captain at a time.
 async function offerCaptainsSequentially({
   captains,
   sendOffer,
-  waitForResponse
+  waitForResponse,
+  timeoutMs = OFFER_TIMEOUT_MS
 }) {
   for (const captain of captains) {
-    // Send offer only to the current captain.
     await sendOffer(captain);
 
-    // Wait for this captain's response.
-    const response = await waitForResponse(captain);
+    const response = await waitForCaptainResponse(
+      captain,
+      waitForResponse,
+      timeoutMs
+    );
 
     if (response === "ACCEPTED") {
       return {
@@ -175,9 +186,6 @@ async function offerCaptainsSequentially({
         captainId: captain._id
       };
     }
-
-    // DECLINED or another unsuccessful response:
-    // continue to the next captain.
   }
 
   return {
@@ -188,9 +196,11 @@ async function offerCaptainsSequentially({
 module.exports = {
   SEARCH_RADII_KM,
   MAX_LOCATION_AGE_MS,
+  OFFER_TIMEOUT_MS,
   getCoordinates,
   getDistanceKm,
   findNearbyCaptains,
   findCaptainsWithExpandingRadius,
+  waitForCaptainResponse,
   offerCaptainsSequentially
 };

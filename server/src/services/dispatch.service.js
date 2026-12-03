@@ -156,11 +156,41 @@ function findCaptainsWithExpandingRadius({
   };
 }
 
+// Send a ride offer to one captain at a time.
+async function offerCaptainsSequentially({
+  captains,
+  sendOffer,
+  waitForResponse
+}) {
+  for (const captain of captains) {
+    // Send offer only to the current captain.
+    await sendOffer(captain);
+
+    // Wait for this captain's response.
+    const response = await waitForResponse(captain);
+
+    if (response === "ACCEPTED") {
+      return {
+        status: "ACCEPTED",
+        captainId: captain._id
+      };
+    }
+
+    // DECLINED or another unsuccessful response:
+    // continue to the next captain.
+  }
+
+  return {
+    status: "NO_CAPTAIN"
+  };
+}
+
 module.exports = {
   SEARCH_RADII_KM,
   MAX_LOCATION_AGE_MS,
   getCoordinates,
   getDistanceKm,
   findNearbyCaptains,
-  findCaptainsWithExpandingRadius
+  findCaptainsWithExpandingRadius,
+  offerCaptainsSequentially
 };

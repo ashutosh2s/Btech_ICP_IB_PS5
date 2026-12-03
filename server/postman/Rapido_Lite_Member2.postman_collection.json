@@ -1,0 +1,222 @@
+{
+  "info": {
+    "name": "Rapido-Lite Member 2 (Auth, Ride, Fare, Wallet)",
+    "description": "API collection for Member 2's Authentication, Fare Estimation, Ride Lifecycle, OTP Verification, and Wallet/Ledger endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api/v1" },
+    { "key": "riderToken", "value": "" },
+    { "key": "captainToken", "value": "" },
+    { "key": "estimateId", "value": "" },
+    { "key": "rideId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register Rider",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Demo Rider\",\n  \"email\": \"rider@example.com\",\n  \"phone\": \"9876543210\",\n  \"password\": \"StrongPassword123\",\n  \"role\": \"RIDER\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Register Captain",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Demo Captain\",\n  \"email\": \"captain@example.com\",\n  \"phone\": \"9123456789\",\n  \"password\": \"StrongPassword123\",\n  \"role\": \"CAPTAIN\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"rider@example.com\",\n  \"password\": \"StrongPassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{riderToken}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fares",
+      "item": [
+        {
+          "name": "Estimate Fare",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{riderToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/fares/estimate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup\": {\n    \"address\": \"GLA University Gate\",\n    \"lat\": 27.4924,\n    \"lng\": 77.6737\n  },\n  \"drop\": {\n    \"address\": \"Mathura Junction\",\n    \"lat\": 27.505,\n    \"lng\": 77.685\n  }\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rides",
+      "item": [
+        {
+          "name": "Create Ride",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{riderToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/rides",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estimateId\": \"{{estimateId}}\",\n  \"paymentMethod\": \"WALLET\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Ride By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{riderToken}}" }],
+            "url": "{{baseUrl}}/rides/{{rideId}}"
+          }
+        },
+        {
+          "name": "Get My Ride History",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{riderToken}}" }],
+            "url": "{{baseUrl}}/rides/history/me?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Mark Arrived (Captain)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{captainToken}}" }],
+            "url": "{{baseUrl}}/rides/{{rideId}}/arrived"
+          }
+        },
+        {
+          "name": "Start Ride With OTP (Captain)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{captainToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/rides/{{rideId}}/start",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"otp\": \"1234\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Complete Ride (Captain)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{captainToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/rides/{{rideId}}/complete",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actualDistanceM\": 14600,\n  \"actualDurationS\": 1700\n}"
+            }
+          }
+        },
+        {
+          "name": "Cancel Ride",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{riderToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/rides/{{rideId}}/cancel",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Changed my plans\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wallet",
+      "item": [
+        {
+          "name": "Get Own Wallet",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{riderToken}}" }],
+            "url": "{{baseUrl}}/wallet"
+          }
+        },
+        {
+          "name": "Demo Wallet Top-up (Rider)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{riderToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/wallet/topup",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amountPaise\": 50000,\n  \"description\": \"Demo wallet top-up\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Own Ledger Transactions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{riderToken}}" }],
+            "url": "{{baseUrl}}/wallet/transactions?page=1&limit=20"
+          }
+        }
+      ]
+    }
+  ]
+}

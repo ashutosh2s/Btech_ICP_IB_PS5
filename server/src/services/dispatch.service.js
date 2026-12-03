@@ -1,4 +1,4 @@
-
+const SEARCH_RADII_KM = [2, 4, 6];
 const MAX_LOCATION_AGE_MS = 30 * 1000;
 
 // Convert GeoJSON or { lat, lng } into a common format.
@@ -124,10 +124,43 @@ function findNearbyCaptains({
     .filter((captain) => captain.distanceKm <= radiusKm)
     .sort((a, b) => a.distanceKm - b.distanceKm);
 }
+// Search captains by gradually increasing radius.
+function findCaptainsWithExpandingRadius({
+  captains,
+  pickup,
+  excludedCaptainIds = [],
+  now = Date.now()
+}) {
+  for (const radiusKm of SEARCH_RADII_KM) {
+
+    const nearbyCaptains = findNearbyCaptains({
+      captains,
+      pickup,
+      radiusKm,
+      excludedCaptainIds,
+      now
+    });
+
+    // Stop when captains are found.
+    if (nearbyCaptains.length > 0) {
+      return {
+        radiusKm,
+        captains: nearbyCaptains
+      };
+    }
+  }
+
+  return {
+    radiusKm: null,
+    captains: []
+  };
+}
 
 module.exports = {
+  SEARCH_RADII_KM,
   MAX_LOCATION_AGE_MS,
   getCoordinates,
   getDistanceKm,
-  findNearbyCaptains
+  findNearbyCaptains,
+  findCaptainsWithExpandingRadius
 };
